@@ -1,0 +1,65 @@
+version: 2.1
+
+executors:
+  python-executor:
+    docker:
+      - image: cimg/python:3.12
+
+jobs:
+  build:
+    executor: python-executor  
+    steps:
+      - checkout     
+      - run:
+          name: Install dependencies
+          command: |
+            python -m pip install --upgrade pip
+            pip install -r requirements.txt
+      - run:
+          name: Build step (package app)
+          command: |
+            mkdir -p build
+            echo "Build successful" > build/build_info.txt
+
+  test:
+    executor: python-executor
+    steps:
+      - checkout
+      - run:
+          name: Install dependencies
+          command: |
+            python -m pip install --upgrade pip
+            pip install -r requirements.txt
+      - run:
+          name: Run tests
+          command: pytest -q
+      - run:
+          name: Run app.py to show output
+          command: python app.py          
+
+  deploy:
+    executor: python-executor
+    steps:
+      - checkout
+      - run:
+          name: Deploy (simulate)
+          command: |
+            python app.py > deploy_output.txt
+            echo "Deployment finished. Result stored."
+      - store_artifacts:
+          path: deploy_output.txt
+          destination: deploy_result
+
+workflows:
+  build_test_deploy:
+    jobs:
+      - build
+      - test:
+          requires:
+            - build
+      - deploy:
+          requires:
+            - test
+          filters:
+            branches:
+              only: main
